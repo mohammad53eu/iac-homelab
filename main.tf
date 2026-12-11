@@ -18,6 +18,36 @@ variable "ssh_pubkey_path" {
   default = "~/.ssh/lab_admin.pub"
 }
 
+variable "bridge_name" {
+  default = "ovsbr0"
+}
+
+variable "sw_network_name" {
+  default = "ovs-sw0"
+}
+
+variable "interface_mac" {
+  default = "52:54:00:10:00:10"
+}
+
+resource "libvirt_network" "ovs" {
+  name = "${var.sw_network_name}"
+  autostart = true
+
+  forward = {
+    mode = "bridge"
+  }
+  
+  bridge = {
+    name = "${var.bridge_name}"
+  }
+
+  virtual_port = {
+    params = {
+      open_v_switch = {}
+    }
+  }
+}
 
 resource "libvirt_volume" "vm_disk" {
   name = "${var.vm_name}"
@@ -54,8 +84,18 @@ resource "libvirt_cloudinit_disk" "init" {
         ssh_authorized_keys:
           - ${trimspace(file(pathexpand(var.ssh_pubkey_path)))}
   EOF
-}
 
+  network_config = <<-EOF
+    version: 2
+    ethernets:
+      eth0:
+        match: {macaddress: "${var.interface_mac}"}
+        set-name: eth0
+        addresses: [10.0.0.10/24]
+        routes: [{to: 0.0.0.0/0, via: 10.0.0.1}]
+        nameservers: {addresses: [10.0.0.1]}
+  EOF
+}
 
 resource "libvirt_volume" "init_iso" {
   name = "${var.vm_name}-cloudinit.iso"
@@ -102,7 +142,10 @@ resource "libvirt_domain" "vm" {
       {
         type   = "network"
         model  = { type = "virtio" }
-        source = { network = { network = "default" } }
+        source = { network = { network = "${var.sw_network_name}" } }
+        mac = {
+          address = "${var.interface_mac}"
+        }
       }
     ]
 
