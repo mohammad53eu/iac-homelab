@@ -1,34 +1,3 @@
-terraform {
-  required_providers {
-    libvirt = {
-      source = "dmacvicar/libvirt"
-    }
-  }
-}
-
-provider "libvirt" {
-  uri = "qemu:///system"
-}
-
-variable "vm_name" {
-  default = "alma-linux"
-}
-
-variable "ssh_pubkey_path" {
-  default = "~/.ssh/lab_admin.pub"
-}
-
-variable "bridge_name" {
-  default = "ovsbr0"
-}
-
-variable "sw_network_name" {
-  default = "ovs-sw0"
-}
-
-variable "interface_mac" {
-  default = "52:54:00:10:00:10"
-}
 
 resource "libvirt_network" "ovs" {
   name = "${var.sw_network_name}"
