@@ -23,6 +23,7 @@ ip)
     set -e
     sudo ip addr add 10.0.0.1/24 dev ovsbr0
     sudo ip link set ovsbr0 up
+    ;;
 *)
     printf "on / off \n"
     exit 1
