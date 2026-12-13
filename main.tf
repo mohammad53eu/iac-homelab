@@ -1,6 +1,49 @@
+resource "docker_image" "frr-image" {
+  name = "frr:local"
+  build {
+    context = local.frr_docker_path
+    dockerfile = "Dockerfile"
+  }
+}
+
+
+# volume for the bind mount
+resource "docker_volume" "frr-volume" {
+  name = "frr-vol"
+  
+  driver = "local"
+  driver_opts = {
+    type = "none"
+    o = "bind"
+    device = abspath(local.frr_bind_path)
+  }
+}
+
+
+resource "docker_container" "frr-container" {
+  name = var.docker_container_name
+  image = docker_image.frr-image.image_id
+  hostname = var.docker_container_hostname
+
+  mounts {
+    # type volume not bind so the copy happens: frr config get copied to the empty existing dir
+    # on host specified on first create, this way frr can read its config and it persists
+    type = "volume"
+    source = docker_volume.frr-volume.name
+    target = "/etc/frr"
+  }
+
+  # permessions for frr daemons
+  capabilities {
+    add = ["NET_ADMIN", "NET_RAW", "SYS_ADMIN"]
+  }
+
+  network_mode = "none"
+}
+
 
 resource "libvirt_network" "ovs" {
-  name = "${var.sw_network_name}"
+  name = var.sw_network_name
   autostart = true
 
   forward = {
@@ -8,7 +51,7 @@ resource "libvirt_network" "ovs" {
   }
   
   bridge = {
-    name = "${var.bridge_name}"
+    name = var.bridge_name
   }
 
   virtual_port = {
@@ -18,8 +61,9 @@ resource "libvirt_network" "ovs" {
   }
 }
 
+
 resource "libvirt_volume" "vm_disk" {
-  name = "${var.vm_name}"
+  name = var.vm_name
   pool = "default"
   capacity = 10 * 1024 * 1024 * 1024 # 10 GiB
   target = {
@@ -29,17 +73,18 @@ resource "libvirt_volume" "vm_disk" {
   }
 
   backing_store = {
-    path = "${path.cwd}/image/alma10-golden-20261209.qcow2"
+    path = local.golden_image_path
     format = { type = "qcow2" }
   }
 }
+
 
 resource "libvirt_cloudinit_disk" "init" {
   name = "${var.vm_name}-cloudinit"
 
   meta_data = yamlencode({
-    instance-id    = "${var.vm_name}"
-    local-hostname = "${var.vm_name}"
+    instance-id    = var.vm_name
+    local-hostname = var.vm_name
   })
 
   user_data = <<-EOF
@@ -51,7 +96,7 @@ resource "libvirt_cloudinit_disk" "init" {
         sudo: ALL=(ALL) NOPASSWD:ALL
         shell: /bin/bash
         ssh_authorized_keys:
-          - ${trimspace(file(pathexpand(var.ssh_pubkey_path)))}
+          - ${trimspace(file(pathexpand(local.ssh_pubkey_path)))}
   EOF
 
   network_config = <<-EOF
@@ -66,6 +111,7 @@ resource "libvirt_cloudinit_disk" "init" {
   EOF
 }
 
+
 resource "libvirt_volume" "init_iso" {
   name = "${var.vm_name}-cloudinit.iso"
   pool = "default"
@@ -73,6 +119,7 @@ resource "libvirt_volume" "init_iso" {
     content = { url = libvirt_cloudinit_disk.init.path }
   }
 }
+
 
 resource "libvirt_domain" "vm" {
   name = "${var.vm_name}"
@@ -111,9 +158,9 @@ resource "libvirt_domain" "vm" {
       {
         type   = "network"
         model  = { type = "virtio" }
-        source = { network = { network = "${var.sw_network_name}" } }
+        source = { network = { network = var.sw_network_name } }
         mac = {
-          address = "${var.interface_mac}"
+          address = var.interface_mac
         }
       }
     ]
