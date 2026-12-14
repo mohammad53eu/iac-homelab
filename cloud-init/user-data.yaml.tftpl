@@ -1,0 +1,9 @@
+#cloud-config
+users:
+    - name: ${username}
+      lock_passwd: false
+      plain_text_passwd: "123"
+      sudo: ALL=(ALL) NOPASSWD:ALL
+      shell: /bin/bash
+      ssh_authorized_keys:
+        - ${ssh_pub_key}
