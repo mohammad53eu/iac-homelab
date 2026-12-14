@@ -22,6 +22,7 @@ variable "vms" {
     network_config = object({
       interface_mac = string
       address = list(string)
+      portgroup = string
     })
   }))
 }

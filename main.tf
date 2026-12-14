@@ -41,7 +41,7 @@ resource "docker_container" "frr-container" {
   network_mode = "none"
 }
 
-
+# the switch's bridge
 resource "libvirt_network" "ovs" {
   name = var.sw_network_name
   autostart = true
@@ -59,6 +59,42 @@ resource "libvirt_network" "ovs" {
       open_v_switch = {}
     }
   }
+
+  # vlan
+  port_groups = [ 
+    {
+      name = "vlan-10"
+      vlan = {
+        tags = [{
+          id = 10
+        }]
+      }
+    },
+    {
+      name = "vlan-20"
+      vlan = {
+        tags = [{
+          id = 20
+        }]
+      }
+    },
+    {
+      name = "vlan-30"
+      vlan = {
+        tags = [{
+          id = 30
+        }]
+      }
+    },
+    {
+      name = "vlan-40"
+      vlan = {
+        tags = [{
+          id = 40
+        }]
+      }
+    }
+  ]
 }
 
 
@@ -147,18 +183,26 @@ resource "libvirt_domain" "vm" {
     ]
     
     interfaces = [
+
+      # the network interface of the vm
       {
         type   = "network"
         model  = { type = "virtio" }
-        source = { network = { network = var.sw_network_name } }
+        source = { 
+          network = { 
+            network = var.sw_network_name
+            port_group = each.value.network_config.portgroup 
+          }
+        }
         mac = {
           address = each.value.network_config.interface_mac
         }
       }
     ]
 
+    # for `virsh console`
     serials = [
-      { type = "pty", target = { port = 0, type = "isa-serial" } }, # for `virsh console`
+      { type = "pty", target = { port = 0, type = "isa-serial" } },
     ]
   }
 }

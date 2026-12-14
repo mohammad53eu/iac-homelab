@@ -20,6 +20,7 @@ vms = {
     network_config = {
       interface_mac = "52:54:00:10:10:10"
       address = ["10.10.10.10/24"]
+      portgroup = "vlan-10"
     }
   }
 
@@ -35,6 +36,8 @@ vms = {
     network_config = {
       interface_mac = "52:54:00:10:20:10"
       address = ["10.10.20.10/24"]
+      portgroup = "vlan-20"
+
     }
   }
   
@@ -50,6 +53,7 @@ vms = {
     network_config = {
       interface_mac = "52:54:00:10:30:10"
       address = ["10.10.30.10/24"]
+      portgroup = "vlan-30"
     }
   }
 
@@ -65,6 +69,7 @@ vms = {
     network_config = {
       interface_mac = "52:54:00:10:40:10"
       address = ["10.10.40.10/24"]
+      portgroup = "vlan-40"
     }
   }
 }
