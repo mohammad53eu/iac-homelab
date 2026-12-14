@@ -1,11 +1,27 @@
-variable "vm_name" {}
-
-
 variable "bridge_name" {}
 variable "sw_network_name" {}
-variable "interface_mac" {}
 
 
 variable "docker_image_name" {}
 variable "docker_container_name" {}
 variable "docker_container_hostname" {}
+
+# config needed for each VM
+variable "vms" {
+  type = map(object({
+    # vm spec
+    memory = number
+    vcpu = number
+
+    # cloud init
+    user_data = object({
+      name = string
+      ssh_pub_key = optional(string)
+    })
+
+    network_config = object({
+      interface_mac = string
+      address = list(string)
+    })
+  }))
+}
