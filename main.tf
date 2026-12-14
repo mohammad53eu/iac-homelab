@@ -63,7 +63,9 @@ resource "libvirt_network" "ovs" {
 
 
 resource "libvirt_volume" "vm_disk" {
-  name = var.vm_name
+  for_each = var.vms
+  name = "${each.key}-volume"
+
   pool = "default"
   capacity = 10 * 1024 * 1024 * 1024 # 10 GiB
   target = {
@@ -80,53 +82,43 @@ resource "libvirt_volume" "vm_disk" {
 
 
 resource "libvirt_cloudinit_disk" "init" {
-  name = "${var.vm_name}-cloudinit"
+  for_each = var.vms
+  name = "${each.key}-cloudinit"
 
   meta_data = yamlencode({
-    instance-id    = var.vm_name
-    local-hostname = var.vm_name
+    instance-id = each.key
+    local-hostname = each.key
   })
 
-  user_data = <<-EOF
-    #cloud-config
-    users:
-      - name: someone
-        lock_passwd: false
-        plain_text_passwd: "123"
-        sudo: ALL=(ALL) NOPASSWD:ALL
-        shell: /bin/bash
-        ssh_authorized_keys:
-          - ${trimspace(file(pathexpand(local.ssh_pubkey_path)))}
-  EOF
+  user_data = templatefile( local.cloud_init_user_data_path, {
+    username = each.value.user_data.name
+    ssh_pub_key = local.ssh_pub_key
+  })
 
-  network_config = <<-EOF
-    version: 2
-    ethernets:
-      eth0:
-        match: {macaddress: "${var.interface_mac}"}
-        set-name: eth0
-        addresses: [10.0.0.10/24]
-        routes: [{to: 0.0.0.0/0, via: 10.0.0.1}]
-        nameservers: {addresses: [10.0.0.1]}
-  EOF
+  network_config = templatefile( local.cloud_init_network_config_path, {
+    interface_mac = each.value.network_config.interface_mac
+    address = each.value.network_config.address
+  })
 }
 
 
 resource "libvirt_volume" "init_iso" {
-  name = "${var.vm_name}-cloudinit.iso"
+  for_each = var.vms
+  name = "${each.key}-cloudinit.iso"
   pool = "default"
   create = {
-    content = { url = libvirt_cloudinit_disk.init.path }
+    content = { url = libvirt_cloudinit_disk.init[each.key].path }
   }
 }
 
 
 resource "libvirt_domain" "vm" {
-  name = "${var.vm_name}"
+  for_each = var.vms
+  name = "${each.key}"
   type = "kvm"
-  memory = 2048
+  memory = each.value.memory
   memory_unit = "MiB"
-  vcpu = 2
+  vcpu = each.value.vcpu
   cpu = {
     mode = "host-passthrough"
   }
@@ -143,13 +135,13 @@ resource "libvirt_domain" "vm" {
     disks = [
       {
         driver = { name = "qemu", type = "qcow2" }
-        source = { volume = { pool = "default", volume = libvirt_volume.vm_disk.name } }
+        source = { volume = { pool = "default", volume = libvirt_volume.vm_disk[each.key].name } }
         target = { dev = "vda", bus = "virtio" }
       },
       {
         device = "cdrom"
         driver = { name = "qemu", type = "raw" }
-        source = { volume = { pool = "default", volume = libvirt_volume.init_iso.name } }
+        source = { volume = { pool = "default", volume = libvirt_volume.init_iso[each.key].name }}
         target = { dev = "sda", bus = "sata" }
       }
     ]
@@ -160,7 +152,7 @@ resource "libvirt_domain" "vm" {
         model  = { type = "virtio" }
         source = { network = { network = var.sw_network_name } }
         mac = {
-          address = var.interface_mac
+          address = each.value.network_config.interface_mac
         }
       }
     ]
