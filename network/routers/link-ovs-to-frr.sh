@@ -65,7 +65,7 @@ pid=$(docker inspect -f '{{.State.Pid}}' "$CONTAINER")
 
 # veth pair
 ip link add "$OVS_ENDPOINT" type veth peer name "$ENDPOINT_NAME_ON_HOST"
-printf "created veth pair: $OVS_ENDPOINT -- $ENDPOINT_NAME_ON_HOST"
+echo "created veth pair: $OVS_ENDPOINT -- $ENDPOINT_NAME_ON_HOST"
 
 # add the switch end and set status to up
 ovs-vsctl add-port "$OVS_BRIDGE" "$OVS_ENDPOINT"
@@ -79,8 +79,29 @@ echo "sent $ENDPOINT_NAME_ON_HOST to container $CONTAINER"
 # rename the container's end and set status to up. I might 
 # just add the status to vtysh instead but i need to test 
 # it saving config for non existing interface in frr.conf first
-docker exec "$CONTAINER" ip link set "$ENDPOINT_NAME_ON_HOST" name "$ENDPOINT_NAME_ON_CONTAINER"
-docker exec "$CONTAINER" ip link set "$ENDPOINT_NAME_ON_CONTAINER" up
+
+
+# adding the vlans as interfaces inside the container,
+# their config should be saved in frr.conf and loaded 
+# once the interface gets created
+docker exec -i "$CONTAINER" sh -s -- \
+    "$ENDPOINT_NAME_ON_HOST" "$ENDPOINT_NAME_ON_CONTAINER" << 'EOF'
+set -euo pipefail
+ip link set "$1" name "$2"
+
+ip link add link "$2" name "$2".10 type vlan id 10
+ip link add link "$2" name "$2".20 type vlan id 20
+ip link add link "$2" name "$2".30 type vlan id 30
+ip link add link "$2" name "$2".40 type vlan id 40
+
+ip link set "$2" up
+ip link set "$2".10 up
+ip link set "$2".20 up
+ip link set "$2".30 up
+ip link set "$2".40 up
+
+EOF
 echo "added $ENDPOINT_NAME_ON_HOST and changed its name to $ENDPOINT_NAME_ON_CONTAINER"
+echo "vlans configured too"
 
 echo "done..."
