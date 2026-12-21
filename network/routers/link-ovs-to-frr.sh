@@ -76,14 +76,9 @@ echo "added $OVS_ENDPOINT end to $OVS_BRIDGE"
 ip link set "$ENDPOINT_NAME_ON_HOST" netns "$pid"
 echo "sent $ENDPOINT_NAME_ON_HOST to container $CONTAINER"
 
-# rename the container's end and set status to up. I might 
-# just add the status to vtysh instead but i need to test 
-# it saving config for non existing interface in frr.conf first
-
-
-# adding the vlans as interfaces inside the container,
-# their config should be saved in frr.conf and loaded 
-# once the interface gets created
+# rename the container's end and adding the vlans as 
+# inside the container. their config should be saved
+# in frr.conf and loaded once the interface gets created.
 docker exec -i "$CONTAINER" sh -s -- \
     "$ENDPOINT_NAME_ON_HOST" "$ENDPOINT_NAME_ON_CONTAINER" << 'EOF'
 set -euo pipefail
@@ -93,12 +88,14 @@ ip link add link "$2" name "$2".10 type vlan id 10
 ip link add link "$2" name "$2".20 type vlan id 20
 ip link add link "$2" name "$2".30 type vlan id 30
 ip link add link "$2" name "$2".40 type vlan id 40
+ip link add link "$2" name "$2".50 type vlan id 50
 
 ip link set "$2" up
 ip link set "$2".10 up
 ip link set "$2".20 up
 ip link set "$2".30 up
 ip link set "$2".40 up
+ip link set "$2".50 up
 
 EOF
 echo "added $ENDPOINT_NAME_ON_HOST and changed its name to $ENDPOINT_NAME_ON_CONTAINER"
