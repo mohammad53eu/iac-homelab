@@ -57,7 +57,7 @@ vms = {
     }
   }
 
-  
+
   "mgmt" = { 
     vcpu = 2,
     memory = 2048 
@@ -70,6 +70,23 @@ vms = {
       interface_mac = "52:54:00:10:40:10"
       address = ["10.10.40.10/24"]
       portgroup = "vlan-40"
+    }
+  }
+
+
+  "services" = {
+    vcpu = 2,
+    memory = 2048
+
+    user_data = {
+      name = "services-user"
+    }
+
+    network_config = {
+      interface_mac = "52:54:00:10:50:10"
+      address = ["10.10.50.10/24"]
+      portgroup = "vlan-50"
+      nameservers = ["1.1.1.1"]
     }
   }
 }
