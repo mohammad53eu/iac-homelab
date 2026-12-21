@@ -23,6 +23,8 @@ variable "vms" {
       interface_mac = string
       address = list(string)
       portgroup = string
+      # if not specified default to services
+      nameservers = optional(list(string), ["10.10.50.10"])
     })
   }))
 }
