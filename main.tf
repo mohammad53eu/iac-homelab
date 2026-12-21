@@ -134,6 +134,8 @@ resource "libvirt_cloudinit_disk" "init" {
   network_config = templatefile( local.cloud_init_network_config_path, {
     interface_mac = each.value.network_config.interface_mac
     address = each.value.network_config.address
+    gateway = cidrhost(each.value.network_config.address[0], 1)
+    nameservers = each.value.network_config.nameservers
   })
 }
 
