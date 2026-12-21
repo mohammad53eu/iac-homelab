@@ -8,3 +8,8 @@ network:
       dhcp4: false
       dhcp6: false
       addresses: ${jsonencode(address)}
+      nameservers:
+        addresses: ${jsonencode(nameservers)}
+      routes:
+        - to: 0.0.0.0/0
+          via: ${gateway}
