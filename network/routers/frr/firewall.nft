@@ -1,0 +1,51 @@
+flush ruleset
+
+define LAB_VLANS = { "eth0.10", "eth0.20", "eth0.30", "eth0.40", "eth0.50" }
+define WAN       = "eth1"
+define MGMT_HOST = 10.10.40.10
+define SVC_HOST  = 10.10.50.10
+define ADMIN     = 10.255.255.1                       # host end of the WAN veth
+define DNS       = { 1.1.1.1, 1.0.0.1 }
+define NO_GO     = { 192.168.1.0/24, 10.255.255.0/30 } # home LAN + the host itself
+
+table inet filter {
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        ct state { established, related } accept
+        ct state invalid drop
+
+        # localhost
+        iif lo accept
+        iif != lo ip daddr 127.0.0.0/8 drop
+        iif != lo ip6 daddr ::1 drop
+
+        # ping the gateway from the lab
+        iifname $LAB_VLANS icmp type echo-request accept
+
+        limit rate 5/second log prefix "in-drop: "
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        ct state { established, related } accept
+        ct state invalid drop
+
+        # mgmt => all vlans: ssh, ping
+        iifname "eth0.40" ip saddr $MGMT_HOST oifname $LAB_VLANS tcp dport 22 accept
+        iifname "eth0.40" ip saddr $MGMT_HOST oifname $LAB_VLANS icmp type echo-request accept
+
+        # services => internet: never the home LAN or the host
+        iifname "eth0.50" oifname $WAN ip daddr $NO_GO drop
+        iifname "eth0.50" ip saddr $SVC_HOST oifname $WAN tcp dport { 80, 443 } accept
+        iifname "eth0.50" ip saddr $SVC_HOST oifname $WAN ip daddr $DNS meta l4proto { tcp, udp } th dport 53 accept
+        iifname "eth0.50" ip saddr $SVC_HOST oifname $WAN udp dport 123 accept
+
+        # admin host => mgmt: ssh
+        iifname $WAN ip saddr $ADMIN oifname "eth0.40" ip daddr $MGMT_HOST tcp dport 22 accept
+
+        limit rate 5/second log prefix "fwd-drop: "
+    }
+}
