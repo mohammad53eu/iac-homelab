@@ -35,7 +35,7 @@ resource "docker_container" "frr-container" {
 
   # permessions for frr daemons
   capabilities {
-    add = ["NET_ADMIN", "NET_RAW", "SYS_ADMIN"]
+    add = ["CAP_NET_ADMIN", "CAP_NET_RAW", "CAP_SYS_ADMIN"]
   }
 
   network_mode = "none"
@@ -91,6 +91,14 @@ resource "libvirt_network" "ovs" {
       vlan = {
         tags = [{
           id = 40
+        }]
+      }
+    },
+    {
+      name = "vlan-50"
+      vlan = {
+        tags = [{
+          id = 50
         }]
       }
     }
